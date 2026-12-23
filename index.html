@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#faf2e8">
+  <meta name="description" content="A warm, private weekly goal tracker.">
+  <title>Steady — your week, one day at a time</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --oat: #faf2e8;
+      --paper: #fffaf4;
+      --white: #fffdf9;
+      --terracotta: #b96348;
+      --terracotta-dark: #984a35;
+      --amber: #d7a56d;
+      --ink: #332a25;
+      --muted: #796d64;
+      --line: #eaded0;
+      --sage: #829078;
+      --shadow: 0 12px 34px rgba(74, 48, 35, .08);
+      font-family: ui-rounded, "Avenir Next", Avenir, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--oat); color: var(--ink); min-height: 100vh; }
+    button, input, select { font: inherit; }
+    button { color: inherit; }
+    .shell { max-width: 760px; margin: 0 auto; min-height: 100vh; padding: 0 16px calc(102px + env(safe-area-inset-bottom)); }
+    header { padding: 22px 2px 18px; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 11px; }
+    .brand-mark { width: 38px; height: 38px; border-radius: 14px; display: grid; place-items: center; background: var(--terracotta); color: white; font-family: Georgia, serif; font-size: 22px; box-shadow: 0 5px 12px rgba(185,99,72,.22); }
+    .brand-name { font: 700 21px Georgia, "Times New Roman", serif; letter-spacing: -.03em; }
+    .header-note { color: var(--muted); font-size: 12px; text-align: right; }
+    main { min-height: 65vh; }
+    h1 { font: 700 clamp(28px, 7vw, 38px)/1.12 Georgia, "Times New Roman", serif; margin: 8px 0 8px; letter-spacing: -.035em; }
+    .intro { color: var(--muted); margin: 0 0 20px; line-height: 1.5; }
+    .summary { background: var(--terracotta); color: white; border-radius: 24px; padding: 20px; box-shadow: var(--shadow); position: relative; overflow: hidden; }
+    .summary:after { content: ""; position: absolute; width: 130px; height: 130px; border: 1px solid rgba(255,255,255,.2); border-radius: 50%; right: -40px; top: -48px; box-shadow: 0 0 0 16px rgba(255,255,255,.045), 0 0 0 34px rgba(255,255,255,.035); }
+    .summary-top { display: flex; justify-content: space-between; gap: 12px; align-items: start; position: relative; z-index: 1; }
+    .eyebrow { text-transform: uppercase; font-size: 11px; font-weight: 800; letter-spacing: .12em; opacity: .83; }
+    .summary-title { font: 700 23px Georgia, serif; margin-top: 5px; }
+    .summary-count { font-size: 25px; font-weight: 750; white-space: nowrap; }
+    .summary-count small { font-size: 14px; font-weight: 600; opacity: .8; }
+    .summary-track { margin-top: 16px; height: 8px; background: rgba(255,255,255,.24); border-radius: 99px; overflow: hidden; position: relative; z-index: 1; }
+    .summary-fill { height: 100%; border-radius: inherit; background: #f5d49d; transition: width .35s ease; }
+    .summary-bottom { display: flex; justify-content: space-between; gap: 10px; margin-top: 9px; font-size: 12px; opacity: .9; position: relative; z-index: 1; }
+    .overall-chip { background: rgba(255,255,255,.16); border-radius: 13px; padding: 11px 13px; margin-top: 10px; font-size: 13px; display: flex; justify-content: space-between; gap: 12px; }
+    .section-heading { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin: 26px 2px 12px; }
+    .section-heading h2 { margin: 0; font: 700 22px Georgia, serif; }
+    .section-heading p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+    .week-switch { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+    .icon-button { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; width: 36px; height: 36px; cursor: pointer; }
+    .icon-button:disabled { opacity: .38; cursor: default; }
+    .goal-list { display: grid; gap: 12px; }
+    .goal-card { background: var(--paper); border: 1px solid rgba(234,222,208,.8); border-radius: 21px; padding: 17px 16px 14px; box-shadow: 0 4px 16px rgba(74,48,35,.035); }
+    .goal-category { font: 700 25px/1.12 Georgia, serif; letter-spacing: -.025em; overflow-wrap: anywhere; }
+    .goal-name { font-size: 16px; font-weight: 650; margin-top: 6px; overflow-wrap: anywhere; }
+    .goal-target { font-size: 13px; color: var(--muted); margin-top: 4px; }
+    .days { display: flex; justify-content: space-between; gap: 5px; margin: 14px 0 9px; }
+    .day { border: 1px solid var(--line); background: var(--white); min-width: 0; width: 38px; height: 47px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer; transition: transform .12s ease, background .16s ease, border-color .16s ease; }
+    .day:active:not(:disabled) { transform: scale(.94); }
+    .day .letter { font-size: 12px; font-weight: 800; }
+    .day .date-num { color: var(--muted); font-size: 10px; }
+    .day.done { background: #f1d7be; border-color: var(--amber); color: #663b2d; }
+    .day.done .date-num { color: #754e3d; }
+    .day.today { outline: 2px solid rgba(185,99,72,.38); outline-offset: 1px; }
+    .day:disabled { opacity: .4; cursor: default; }
+    .progress-caption { color: var(--muted); font-size: 11px; text-align: right; min-height: 14px; }
+    .target-reached { color: var(--terracotta-dark); font-weight: 700; }
+    .pending-note { margin-top: 10px; padding: 9px 11px; background: #f8e8d6; border-radius: 11px; color: #79533f; font-size: 12px; }
+    .empty { background: var(--paper); border: 1px dashed #d7c3b0; padding: 24px 19px; text-align: center; border-radius: 20px; }
+    .empty-mark { font-size: 29px; }
+    .empty h2 { font: 700 21px Georgia, serif; margin: 8px 0 6px; }
+    .empty p { color: var(--muted); margin: 0 auto 16px; line-height: 1.5; max-width: 350px; font-size: 14px; }
+    .button { background: var(--terracotta); border: 0; color: white; border-radius: 14px; min-height: 45px; padding: 0 17px; font-weight: 750; cursor: pointer; box-shadow: 0 5px 12px rgba(185,99,72,.15); }
+    .button:hover { background: var(--terracotta-dark); }
+    .button.secondary { background: #f0dfcc; color: #6d4637; box-shadow: none; }
+    .button.ghost { background: transparent; box-shadow: none; color: var(--terracotta-dark); border: 1px solid var(--line); }
+    .button.danger { background: #a64d40; }
+    .button.small { min-height: 37px; padding: 0 12px; font-size: 13px; }
+    .button:disabled { opacity: .55; cursor: wait; }
+    .add-row { margin-top: 13px; width: 100%; }
+    .page-title { margin-top: 8px; }
+    .chart-card, .history-card, .settings-card { background: var(--paper); border: 1px solid rgba(234,222,208,.8); border-radius: 20px; padding: 17px; margin-bottom: 12px; }
+    .chart-card h2, .settings-card h2 { font: 700 20px Georgia, serif; margin: 0; }
+    .chart-card p { color: var(--muted); font-size: 13px; margin: 5px 0 8px; }
+    .chart-wrap { width: 100%; overflow: hidden; }
+    .chart { width: 100%; height: auto; display: block; }
+    .chart text { fill: var(--muted); font-family: system-ui, sans-serif; font-size: 10px; }
+    .history-card { padding: 0; overflow: hidden; }
+    .history-toggle { width: 100%; text-align: left; border: 0; background: transparent; padding: 15px; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; }
+    .history-date { font-weight: 750; }
+    .history-score { font-weight: 800; color: var(--terracotta-dark); }
+    .history-track { grid-column: 1/-1; height: 6px; border-radius: 9px; background: #efe4d9; overflow: hidden; margin-top: 4px; }
+    .history-fill { height: 100%; background: linear-gradient(90deg,var(--terracotta),var(--amber)); border-radius: inherit; }
+    .history-detail { padding: 0 15px 14px; display: grid; gap: 9px; }
+    .history-detail-row { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 8px; }
+    .settings-card { padding: 18px; }
+    .account-line { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; margin: 7px 0 14px; }
+    .manage-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid var(--line); padding: 12px 0; }
+    .manage-item:first-of-type { margin-top: 8px; }
+    .manage-category { font: 700 19px Georgia, serif; }
+    .manage-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .manage-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .notice { border-radius: 13px; padding: 11px 13px; margin: 12px 0; font-size: 13px; line-height: 1.45; }
+    .notice.info { background: #f4e4d2; color: #70513e; }
+    .notice.error { background: #f8dfda; color: #783a31; }
+    .notice.success { background: #e9efe5; color: #465a43; }
+    .auth-screen { max-width: 480px; margin: 8vh auto; background: var(--paper); border-radius: 25px; padding: 23px; box-shadow: var(--shadow); }
+    .auth-screen h1 { font-size: 30px; }
+    .auth-screen p { color: var(--muted); line-height: 1.5; }
+    label { display: block; font-size: 13px; font-weight: 700; margin: 13px 0 6px; }
+    input, select { width: 100%; min-height: 45px; border: 1px solid #dfd0c1; background: var(--white); color: var(--ink); border-radius: 12px; padding: 0 12px; }
+    input:focus, select:focus, button:focus-visible { outline: 3px solid rgba(185,99,72,.32); outline-offset: 2px; }
+    .auth-form .button { width: 100%; margin-top: 15px; }
+    .config-box { background: #f7e8d8; border-radius: 14px; padding: 12px; font-size: 12px; line-height: 1.5; color: #6e4a37; overflow-wrap: anywhere; }
+    .bottom-nav { position: fixed; z-index: 20; bottom: 0; left: 0; right: 0; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: rgba(255,250,244,.94); backdrop-filter: blur(14px); border-top: 1px solid var(--line); display: flex; justify-content: center; }
+    .nav-inner { width: min(100%, 520px); display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .nav-button { border: 0; background: transparent; border-radius: 14px; padding: 7px 4px 5px; color: var(--muted); font-size: 11px; font-weight: 700; display: grid; justify-items: center; gap: 2px; cursor: pointer; }
+    .nav-button .nav-icon { font-size: 19px; line-height: 1; }
+    .nav-button.active { color: var(--terracotta-dark); background: #f4e6d8; }
+    .modal-backdrop { position: fixed; z-index: 30; inset: 0; background: rgba(44,33,27,.4); display: grid; align-items: end; justify-items: center; padding: 12px; }
+    .modal { width: min(100%, 540px); max-height: 92vh; overflow: auto; background: var(--paper); border-radius: 24px 24px 18px 18px; padding: 20px; box-shadow: 0 20px 60px rgba(40,25,18,.24); }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .modal h2 { font: 700 24px Georgia, serif; margin: 0; }
+    .modal-actions { display: flex; gap: 9px; justify-content: flex-end; margin-top: 18px; }
+    .form-hint { font-size: 12px; color: var(--muted); line-height: 1.45; margin: 8px 0 0; }
+    .toast { position: fixed; z-index: 50; bottom: calc(88px + env(safe-area-inset-bottom)); left: 50%; transform: translate(-50%, 15px); opacity: 0; pointer-events: none; background: #3b302a; color: white; padding: 11px 15px; border-radius: 99px; font-size: 13px; font-weight: 700; transition: .22s ease; max-width: calc(100% - 28px); text-align: center; }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    .confetti { position: fixed; z-index: 45; pointer-events: none; inset: 20% 0 auto; display: flex; justify-content: center; gap: 12px; }
+    .confetti i { width: 8px; height: 13px; background: var(--terracotta); border-radius: 4px; animation: pop .9s ease-out forwards; }
+    .confetti i:nth-child(2n) { background: var(--amber); animation-delay: .05s; }
+    .confetti i:nth-child(3n) { background: var(--sage); animation-delay: .1s; }
+    @keyframes pop { from { transform: translateY(0) rotate(0); opacity: 1; } to { transform: translateY(110px) rotate(140deg); opacity: 0; } }
+    .loading { text-align: center; color: var(--muted); padding: 50px 10px; }
+    @media (min-width: 600px) {
+      .shell { padding-left: 24px; padding-right: 24px; }
+      .modal-backdrop { align-items: center; }
+      .modal { border-radius: 24px; }
+      .day { width: 43px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div class="brand"><div class="brand-mark" aria-hidden="true">s</div><div class="brand-name">Steady</div></div>
+      <div class="header-note">Small steps, kept with care.</div>
+    </header>
+    <main id="app"><div class="loading">Getting your week ready…</div></main>
+  </div>
+  <nav class="bottom-nav" id="bottomNav" aria-label="Main navigation" hidden>
+    <div class="nav-inner">
+      <button class="nav-button active" data-page="week"><span class="nav-icon" aria-hidden="true">☼</span><span>Week</span></button>
+      <button class="nav-button" data-page="history"><span class="nav-icon" aria-hidden="true">⌁</span><span>History</span></button>
+      <button class="nav-button" data-page="settings"><span class="nav-icon" aria-hidden="true">⚙</span><span>Settings</span></button>
+    </div>
+  </nav>
+  <div id="modalRoot"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+    import { getAuth, setPersistence, browserLocalPersistence, onAuthStateChanged, sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink, signOut } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+    import { getFirestore, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+    // Firebase web-app config is public by design. Protect data with the rules in firestore.rules.
+    // Replace these placeholder values after creating your Firebase web app.
+    const firebaseConfig = {
+      apiKey: "PASTE_FIREBASE_API_KEY",
+      authDomain: "PASTE_PROJECT_ID.firebaseapp.com",
+      projectId: "PASTE_PROJECT_ID",
+      appId: "PASTE_FIREBASE_APP_ID"
+    };
+    const configured = !Object.values(firebaseConfig).some(function (value) { return String(value).startsWith("PASTE_"); });
+    const appRoot = document.getElementById("app");
+    const modalRoot = document.getElementById("modalRoot");
+    const bottomNav = document.getElementById("bottomNav");
+    const toastEl = document.getElementById("toast");
+    let auth = null, db = null, currentUser = null, goals = [], weekRecords = {}, page = "week";
+    let selectedWeek = weekKey(weekStart(new Date())), toastTimer = null, busy = false;
+
+    function escapeHtml(value) {
+      return String(value == null ? "" : value).replace(/[&<>"']/g, function (character) {
+        return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character];
+      });
+    }
+    function dateKey(date) {
+      return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0");
+    }
+    function fromKey(key) {
+      const parts = key.split("-").map(Number);
+      return new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0);
+    }
+    function weekStart(date) {
+      const result = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12, 0, 0);
+      result.setDate(result.getDate() - result.getDay());
+      return result;
+    }
+    function weekKey(date) { return dateKey(date); }
+    function addDays(date, count) {
+      const result = new Date(date);
+      result.setDate(result.getDate() + count);
+      return result;
+    }
+    function weekDates(startKey) {
+      const start = fromKey(startKey);
+      return Array.from({ length: 7 }, function (_, index) { return addDays(start, index); });
+    }
+    function formatDate(date, options) { return date.toLocaleDateString(undefined, options || { month: "short", day: "numeric" }); }
+    function formatWeek(startKey) {
+      const days = weekDates(startKey);
+      return formatDate(days[0], { month: "short", day: "numeric" }) + " – " + formatDate(days[6], { month: "short", day: "numeric", year: "numeric" });
+    }
+    function todayKey() { return dateKey(new Date()); }
+    function docRef(pathParts) { return doc(db, ...pathParts); }
+    function userGoalsRef() { return collection(db, "users", currentUser.uid, "goals"); }
+    function activeConfig(goal, startKey) {
+      const history = (goal.settingsHistory || []).slice().sort(function (a, b) { return a.effectiveWeek.localeCompare(b.effectiveWeek); });
+      let result = null;
+      history.forEach(function (item) { if (item.effectiveWeek <= startKey) result = item; });
+      return result;
+    }
+    function actualWeekKey() { return weekKey(weekStart(new Date())); }
+    function recordKey(goalId, startKey) { return goalId + "::" + startKey; }
+    function recordFor(goalId, startKey) { return weekRecords[recordKey(goalId, startKey)] || { completedDays: [] }; }
+    function sortedGoals() {
+      return goals.slice().sort(function (a, b) {
+        const aName = activeConfig(a, actualWeekKey())?.category || a.category || "";
+        const bName = activeConfig(b, actualWeekKey())?.category || b.category || "";
+        return aName.localeCompare(bName);
+      });
+    }
+    function isConfiguredMessage() {
+      appRoot.innerHTML = '<section class="auth-screen"><div class="brand"><div class="brand-mark" aria-hidden="true">s</div><div class="brand-name">Steady</div></div><h1>Your goals, in your hands.</h1><p>This site is ready for its Firebase connection. Add the web-app config values in <strong>index.html</strong>, then set up email-link sign-in and publish the Firestore rules.</p><div class="config-box"><strong>Setup needed:</strong> Firebase project config, Email link sign-in, Firestore database, and the rules from <strong>firestore.rules</strong>. See the README for the steps.</div></section>';
+    }
+    function showToast(message) {
+      toastEl.textContent = message;
+      toastEl.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, 2600);
+    }
+    function celebrate() {
+      const layer = document.createElement("div");
+      layer.className = "confetti";
+      layer.setAttribute("aria-hidden", "true");
+      for (let i = 0; i < 13; i += 1) layer.appendChild(document.createElement("i"));
+      document.body.appendChild(layer);
+      setTimeout(function () { layer.remove(); }, 1100);
+    }
+    async function refreshData() {
+      const goalSnapshot = await getDocs(userGoalsRef());
+      goals = goalSnapshot.docs.map(function (item) { return { id: item.id, ...item.data() }; });
+      const newRecords = {};
+      for (const goal of goals) {
+        const weeksSnapshot = await getDocs(collection(db, "users", currentUser.uid, "goals", goal.id, "weeks"));
+        weeksSnapshot.forEach(function (item) { newRecords[recordKey(goal.id, item.id)] = item.data(); });
+      }
+      weekRecords = newRecords;
+      await applyDueChanges();
+      render();
+    }
+    async function applyDueChanges() {
+      const nowWeek = actualWeekKey();
+      for (const goal of goals) {
+        const pending = goal.pendingChanges;
+        if (pending && pending.effectiveWeek <= nowWeek) {
+          const entry = {
+            category: pending.category,
+            goalName: pending.goalName,
+            weeklyTarget: Number(pending.weeklyTarget),
+            effectiveWeek: pending.effectiveWeek
+          };
+          const history = (goal.settingsHistory || []).filter(function (item) { return item.effectiveWeek !== entry.effectiveWeek; });
+          history.push(entry);
+          await updateDoc(doc(db, "users", currentUser.uid, "goals", goal.id), {
+            category: entry.category,
+            goalName: entry.goalName,
+            weeklyTarget: entry.weeklyTarget,
+            settingsHistory: history,
+            pendingChanges: null
+          });
+          goal.category = entry.category;
+          goal.goalName = entry.goalName;
+          goal.weeklyTarget = entry.weeklyTarget;
+          goal.settingsHistory = history;
+          goal.pendingChanges = null;
+        }
+      }
+    }
+    function statsForWeek(startKey) {
+      let target = 0, earned = 0, count = 0;
+      sortedGoals().forEach(function (goal) {
+        const config = activeConfig(goal, startKey);
+        if (!config || goal.activeFromWeek > startKey) return;
+        const completed = new Set(recordFor(goal.id, startKey).completedDays || []).size;
+        target += Number(config.weeklyTarget || 0);
+        earned += Math.min(completed, Number(config.weeklyTarget || 0));
+        count += 1;
+      });
+      return { target: target, earned: earned, count: count, percent: target ? Math.round(earned / target * 100) : 0 };
+    }
+    function cumulativeStats() {
+      let target = 0, earned = 0;
+      const endKey = actualWeekKey();
+      sortedGoals().forEach(function (goal) {
+        let cursor = fromKey(goal.activeFromWeek || endKey);
+        const end = fromKey(endKey);
+        while (cursor <= end) {
+          const startKey = weekKey(cursor);
+          const config = activeConfig(goal, startKey);
+          if (config) {
+            const completed = new Set(recordFor(goal.id, startKey).completedDays || []).size;
+            target += Number(config.weeklyTarget || 0);
+            earned += Math.min(completed, Number(config.weeklyTarget || 0));
+          }
+          cursor = addDays(cursor, 7);
+        }
+      });
+      return { target: target, earned: earned, percent: target ? Math.round(earned / target * 100) : 0 };
+    }
+    function renderAuth(message, completeMode) {
+      bottomNav.hidden = true;
+      const storedEmail = localStorage.getItem("steady-signin-email") || "";
+      appRoot.innerHTML = '<section class="auth-screen"><div class="brand"><div class="brand-mark" aria-hidden="true">s</div><div class="brand-name">Steady</div></div><h1>' +
+        (completeMode ? "Finish signing in" : "Make room for steady progress.") +
+        '</h1><p>' + (completeMode ? "Enter the same email address you used to request your sign-in link." : "Sign in with a one-time link sent to your email. Your goals and progress stay in your account.") +
+        '</p><form class="auth-form" id="authForm"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com" value="' + escapeHtml(storedEmail) + '"><button class="button" type="submit">' + (completeMode ? "Complete sign-in" : "Email me a sign-in link") + '</button></form>' +
+        (message ? '<div class="notice info" role="status">' + escapeHtml(message) + '</div>' : "") +
+        (!configured ? '<div class="notice error">Firebase has not been connected yet. Add your Firebase web-app config values to index.html.</div>' : "") +
+        '<p class="form-hint">Your sign-in session is remembered on this device. You can sign out from Settings.</p></section>';
+      document.getElementById("authForm").addEventListener("submit", async function (event) {
+        event.preventDefault();
+        if (!configured) { showToast("Connect Firebase first; see the README."); return; }
+        const email = document.getElementById("email").value.trim();
+        const button = event.currentTarget.querySelector("button");
+        button.disabled = true;
+        try {
+          if (completeMode) {
+            await signInWithEmailLink(auth, email, window.location.href);
+            localStorage.removeItem("steady-signin-email");
+            showToast("You're signed in. Welcome back.");
+          } else {
+            const returnUrl = window.location.origin + window.location.pathname;
+            await sendSignInLinkToEmail(auth, email, { url: returnUrl, handleCodeInApp: true });
+            localStorage.setItem("steady-signin-email", email);
+            renderAuth("Check your inbox and tap the sign-in link. If you open it on another device, enter this same email there.", false);
+          }
+        } catch (error) {
+          showToast(error.message || "Sign-in did not complete. Please try again.");
+          button.disabled = false;
+        }
+      });
+    }
+    function dayButtons(goal, config, startKey) {
+      const completed = new Set(recordFor(goal.id, startKey).completedDays || []);
+      return weekDates(startKey).map(function (date, index) {
+        const key = dateKey(date);
+        const done = completed.has(key);
+        const isFuture = key > todayKey();
+        const isToday = key === todayKey();
+        const letter = ["S", "M", "T", "W", "T", "F", "S"][index];
+        return '<button class="day ' + (done ? "done " : "") + (isToday ? "today" : "") + '" type="button" data-goal="' + escapeHtml(goal.id) + '" data-date="' + key + '" data-week="' + startKey + '" aria-label="' + formatDate(date, { weekday: "long", month: "long", day: "numeric" }) + (done ? ", completed" : ", not completed") + '" aria-pressed="' + done + '"' + (isFuture ? " disabled" : "") + '><span class="letter">' + letter + '</span><span class="date-num">' + date.getDate() + '</span></button>';
+      }).join("");
+    }
+    function renderWeek() {
+      const actual = actualWeekKey();
+      if (selectedWeek > actual) selectedWeek = actual;
+      const stats = statsForWeek(selectedWeek);
+      const overall = cumulativeStats();
+      const weeklyCaption = stats.target ? stats.earned + " of " + stats.target + " target days" : "Add a goal to begin";
+      const goalsForWeek = sortedGoals().filter(function (goal) { return goal.activeFromWeek <= selectedWeek && activeConfig(goal, selectedWeek); });
+      const pending = sortedGoals().filter(function (goal) { return goal.activeFromWeek > actual || (goal.pendingChanges && goal.pendingChanges.effectiveWeek > actual); });
+      let content = '<h1>Your week, one day at a time.</h1><p class="intro">A little progress still counts. Start where you are.</p><section class="summary"><div class="summary-top"><div><div class="eyebrow">' + (selectedWeek === actual ? "This week" : "Weekly progress") + '</div><div class="summary-title">' + escapeHtml(formatWeek(selectedWeek)) + '</div></div><div class="summary-count">' + stats.percent + '<small>%</small></div></div><div class="summary-track"><div class="summary-fill" style="width:' + stats.percent + '%"></div></div><div class="summary-bottom"><span>' + weeklyCaption + '</span><span>' + stats.count + (stats.count === 1 ? " goal" : " goals") + '</span></div></section>';
+      if (overall.target) content += '<div class="overall-chip"><span>Overall since you started</span><strong>' + overall.earned + ' / ' + overall.target + ' · ' + overall.percent + '%</strong></div>';
+      content += '<div class="section-heading"><div><h2>Your goals</h2><p>Tap a day to mark it complete.</p></div><div class="week-switch"><button class="icon-button" data-week-step="-1" aria-label="Previous week">‹</button><span>' + (selectedWeek === actual ? "This week" : "Week of " + formatDate(fromKey(selectedWeek))) + '</span><button class="icon-button" data-week-step="1" aria-label="Next week"' + (selectedWeek >= actual ? " disabled" : "") + '>›</button></div></div>';
+      if (!goalsForWeek.length) {
+        content += '<section class="empty"><div class="empty-mark" aria-hidden="true">✦</div><h2>' + (pending.length ? "Your new goals start Sunday." : "Start with one small goal.") + '</h2><p>' + (pending.length ? "You can review goals that are scheduled below." : "Add a category, name the goal, and choose how many days you want to do it each week.") + '</p><button class="button" data-add-goal>Add a goal</button></section>';
+      } else {
+        content += '<div class="goal-list">' + goalsForWeek.map(function (goal) {
+          const config = activeConfig(goal, selectedWeek);
+          const completed = new Set(recordFor(goal.id, selectedWeek).completedDays || []).size;
+          const reached = completed >= Number(config.weeklyTarget);
+          const pendingNote = goal.pendingChanges && goal.pendingChanges.effectiveWeek > actual && selectedWeek === actual
+            ? '<div class="pending-note">Your saved change starts ' + escapeHtml(formatDate(fromKey(goal.pendingChanges.effectiveWeek), { weekday: "long", month: "short", day: "numeric" })) + '.</div>' : "";
+          return '<article class="goal-card"><div class="goal-category">' + escapeHtml(config.category) + '</div><div class="goal-name">' + escapeHtml(config.goalName) + '</div><div class="goal-target">Target: ' + escapeHtml(config.weeklyTarget) + ' ' + (Number(config.weeklyTarget) === 1 ? "day" : "days") + ' per week</div><div class="days">' + dayButtons(goal, config, selectedWeek) + '</div><div class="progress-caption ' + (reached ? "target-reached" : "") + '">' + (reached ? "✦ Weekly target reached" : completed + " of " + config.weeklyTarget + " target days completed") + '</div>' + pendingNote + '</article>';
+        }).join("") + '</div>';
+      }
+      if (pending.length) {
+        content += '<div class="section-heading"><div><h2>Starting Sunday</h2><p>Changes you made during the week begin then.</p></div></div><div class="goal-list">' + pending.map(function (goal) {
+          const c = goal.pendingChanges || activeConfig(goal, goal.activeFromWeek);
+          return '<article class="goal-card"><div class="goal-category">' + escapeHtml(c.category) + '</div><div class="goal-name">' + escapeHtml(c.goalName) + '</div><div class="goal-target">Target: ' + escapeHtml(c.weeklyTarget) + ' ' + (Number(c.weeklyTarget) === 1 ? "day" : "days") + ' per week</div><div class="pending-note">Starts ' + escapeHtml(formatDate(fromKey(c.effectiveWeek || goal.activeFromWeek), { weekday: "long", month: "short", day: "numeric" })) + '</div></article>';
+        }).join("") + '</div>';
+      }
+      content += '<button class="button secondary add-row" data-add-goal>＋ Add a category and goal</button>';
+      appRoot.innerHTML = content;
+      bindWeekEvents();
+    }
+    function buildChart(weeks) {
+      const width = 360, height = 190, left = 32, right = 12, top = 12, bottom = 28;
+      const plotW = width - left - right, plotH = height - top - bottom;
+      const points = weeks.map(function (item, index) {
+        const x = weeks.length === 1 ? left + plotW / 2 : left + index * plotW / (weeks.length - 1);
+        const y = top + (100 - item.stats.percent) * plotH / 100;
+        return { x: x, y: y, item: item };
+      });
+      const grid = [0, 50, 100].map(function (value) {
+        const y = top + (100 - value) * plotH / 100;
+        return '<line x1="' + left + '" y1="' + y + '" x2="' + (width - right) + '" y2="' + y + '" stroke="#eaded0" stroke-width="1"/><text x="2" y="' + (y + 3) + '">' + value + '%</text>';
+      }).join("");
+      const line = points.map(function (p) { return p.x + "," + p.y; }).join(" ");
+      const dots = points.map(function (p) { return '<circle cx="' + p.x + '" cy="' + p.y + '" r="4" fill="#b96348" stroke="#fffaf4" stroke-width="2"><title>' + escapeHtml(formatDate(fromKey(p.item.key))) + ': ' + p.item.stats.percent + '%</title></circle>'; }).join("");
+      const labels = points.map(function (p, index) {
+        if (weeks.length > 7 && index % 2 === 1 && index !== weeks.length - 1) return "";
+        return '<text text-anchor="middle" x="' + p.x + '" y="' + (height - 5) + '">' + escapeHtml(formatDate(fromKey(p.item.key), { month: "numeric", day: "numeric" })) + '</text>';
+      }).join("");
+      return '<svg class="chart" viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="Line chart of weekly completion percentages">' + grid + '<polyline points="' + line + '" fill="none" stroke="#b96348" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' + dots + labels + '</svg>';
+    }
+    function allWeekKeys() {
+      const end = fromKey(actualWeekKey());
+      let earliest = actualWeekKey();
+      sortedGoals().forEach(function (goal) { if (goal.activeFromWeek && goal.activeFromWeek < earliest) earliest = goal.activeFromWeek; });
+      const start = fromKey(earliest), result = [];
+      for (let date = start; date <= end; date = addDays(date, 7)) result.push(weekKey(date));
+      return result;
+    }
+    function renderHistory() {
+      const keys = allWeekKeys();
+      const rows = keys.map(function (key) { return { key: key, stats: statsForWeek(key) }; });
+      const recent = rows.slice(-12);
+      let content = '<h1 class="page-title">Your progress over time</h1><p class="intro">Every week is a fresh chance to keep going.</p>';
+      if (!rows.length || !goals.length) {
+        content += '<section class="empty"><div class="empty-mark" aria-hidden="true">⌁</div><h2>Your history will grow here.</h2><p>Once you add goals and record a few days, you’ll see your weekly trend and exact counts.</p><button class="button" data-page="week">Go to this week</button></section>';
+      } else {
+        const overall = cumulativeStats();
+        content += '<section class="chart-card"><h2>Weekly trend</h2><p>Overall completion against your weekly targets · last ' + recent.length + ' weeks</p><div class="chart-wrap">' + buildChart(recent) + '</div></section>';
+        content += '<div class="section-heading"><div><h2>Week by week</h2><p>Tap a week for goal details.</p></div></div>';
+        content += rows.slice().reverse().map(function (row, index) {
+          const goalsFor = sortedGoals().map(function (goal) {
+            const config = activeConfig(goal, row.key);
+            if (!config || goal.activeFromWeek > row.key) return null;
+            const completed = new Set(recordFor(goal.id, row.key).completedDays || []).size;
+            return { category: config.category, goalName: config.goalName, target: config.weeklyTarget, completed: completed };
+          }).filter(Boolean);
+          return '<article class="history-card"><button class="history-toggle" type="button" data-history="' + row.key + '" aria-expanded="false"><span class="history-date">' + escapeHtml(formatWeek(row.key)) + '</span><span class="history-score">' + row.stats.percent + '% · ' + row.stats.earned + '/' + row.stats.target + '</span><span class="history-track"><span class="history-fill" style="display:block;width:' + row.stats.percent + '%"></span></span></button><div class="history-detail" hidden>' +
+            (goalsFor.length ? goalsFor.map(function (goal) { return '<div class="history-detail-row"><span><strong>' + escapeHtml(goal.category) + '</strong> · ' + escapeHtml(goal.goalName) + '</span><span>' + goal.completed + '/' + goal.target + '</span></div>'; }).join("") : '<div class="history-detail-row">No active goals this week.</div>') +
+            '<button class="button ghost small" type="button" data-open-week="' + row.key + '">Open this week</button></div></article>';
+        }).join("");
+      }
+      appRoot.innerHTML = content;
+      appRoot.querySelectorAll("[data-history]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          const panel = button.parentElement.querySelector(".history-detail");
+          panel.hidden = !panel.hidden;
+          button.setAttribute("aria-expanded", String(!panel.hidden));
+        });
+      });
+      appRoot.querySelectorAll("[data-open-week]").forEach(function (button) {
+        button.addEventListener("click", function () { selectedWeek = button.dataset.openWeek; page = "week"; updateNav(); renderWeek(); window.scrollTo({ top: 0, behavior: "smooth" }); });
+      });
+      appRoot.querySelectorAll("[data-page]").forEach(function (button) { button.addEventListener("click", function () { page = button.dataset.page; updateNav(); render(); }); });
+    }
+    function renderSettings() {
+      const items = sortedGoals().map(function (goal) {
+        const next = goal.pendingChanges;
+        const config = next || activeConfig(goal, actualWeekKey()) || { category: goal.category, goalName: goal.goalName, weeklyTarget: goal.weeklyTarget };
+        const when = next ? '<div class="manage-sub">Change starts ' + escapeHtml(formatDate(fromKey(next.effectiveWeek), { weekday: "long", month: "short", day: "numeric" })) + '</div>' : '<div class="manage-sub">Target: ' + escapeHtml(config.weeklyTarget) + ' ' + (Number(config.weeklyTarget) === 1 ? "day" : "days") + ' per week</div>';
+        return '<div class="manage-item"><div><div class="manage-category">' + escapeHtml(config.category) + '</div><div class="manage-sub">' + escapeHtml(config.goalName) + '</div>' + when + '</div><div class="manage-actions"><button class="button ghost small" type="button" data-edit="' + escapeHtml(goal.id) + '">Edit</button><button class="button ghost small" type="button" data-delete="' + escapeHtml(goal.id) + '" aria-label="Delete ' + escapeHtml(config.category) + '">Delete</button></div></div>';
+      }).join("");
+      appRoot.innerHTML = '<h1 class="page-title">Settings</h1><p class="intro">Keep your tracker feeling like yours.</p><section class="settings-card"><h2>Your account</h2><p class="account-line">' + escapeHtml(currentUser.email || "Signed in") + '</p><button class="button ghost small" id="signOut">Sign out</button></section><section class="settings-card"><h2>Categories and goals</h2>' + (items || '<p class="account-line">No goals yet. Add a category and goal to get started.</p>') + '<button class="button secondary add-row" data-add-goal>＋ Add a category and goal</button></section><div class="notice info">Changes made Sunday start this week. Changes made Monday through Saturday start the next Sunday. Deleting a goal removes its history.</div>';
+      document.getElementById("signOut").addEventListener("click", function () { signOut(auth); });
+      appRoot.querySelectorAll("[data-add-goal]").forEach(function (button) { button.addEventListener("click", function () { openGoalModal(null); }); });
+      appRoot.querySelectorAll("[data-edit]").forEach(function (button) { button.addEventListener("click", function () { openGoalModal(goals.find(function (goal) { return goal.id === button.dataset.edit; })); }); });
+      appRoot.querySelectorAll("[data-delete]").forEach(function (button) { button.addEventListener("click", function () { deleteGoal(button.dataset.delete); }); });
+    }
+    function render() {
+      if (!currentUser) { renderAuth("", isConfigured && isSignInWithEmailLink(auth, window.location.href)); return; }
+      bottomNav.hidden = false;
+      updateNav();
+      if (page === "history") renderHistory();
+      else if (page === "settings") renderSettings();
+      else renderWeek();
+    }
+    function updateNav() {
+      bottomNav.querySelectorAll(".nav-button").forEach(function (button) {
+        button.classList.toggle("active", button.dataset.page === page);
+        button.setAttribute("aria-current", button.dataset.page === page ? "page" : "false");
+      });
+    }
+    function bindWeekEvents() {
+      appRoot.querySelectorAll("[data-week-step]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          selectedWeek = weekKey(addDays(fromKey(selectedWeek), Number(button.dataset.weekStep) * 7));
+          renderWeek();
+        });
+      });
+      appRoot.querySelectorAll("[data-goal][data-date]").forEach(function (button) {
+        button.addEventListener("click", function () { toggleCheckin(button.dataset.goal, button.dataset.date, button.dataset.week); });
+      });
+      appRoot.querySelectorAll("[data-add-goal]").forEach(function (button) { button.addEventListener("click", function () { openGoalModal(null); }); });
+    }
+    async function toggleCheckin(goalId, date, startKey) {
+      const goal = goals.find(function (item) { return item.id === goalId; });
+      const config = goal && activeConfig(goal, startKey);
+      if (!goal || !config) return;
+      const ref = doc(db, "users", currentUser.uid, "goals", goalId, "weeks", startKey);
+      const existing = recordFor(goalId, startKey);
+      const dates = new Set(existing.completedDays || []);
+      const wasReached = dates.size >= Number(config.weeklyTarget);
+      if (dates.has(date)) dates.delete(date); else dates.add(date);
+      await setDoc(ref, {
+        weekStart: startKey,
+        completedDays: Array.from(dates).sort(),
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+      weekRecords[recordKey(goalId, startKey)] = { completedDays: Array.from(dates).sort() };
+      const reached = dates.size >= Number(config.weeklyTarget);
+      render();
+      if (!wasReached && reached && startKey === actualWeekKey()) { celebrate(); showToast("Weekly target reached. Nice work."); }
+    }
+    function nextEffectiveWeek() {
+      const start = weekStart(new Date());
+      return new Date().getDay() === 0 ? weekKey(start) : weekKey(addDays(start, 7));
+    }
+    function openGoalModal(goal) {
+      const isEdit = Boolean(goal);
+      const base = goal ? (goal.pendingChanges || activeConfig(goal, actualWeekKey()) || goal) : { category: "", goalName: "", weeklyTarget: 4 };
+      modalRoot.innerHTML = '<div class="modal-backdrop" id="modalBackdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal-head"><h2 id="modalTitle">' + (isEdit ? "Edit your goal" : "Add a category and goal") + '</h2><button class="icon-button" type="button" id="closeModal" aria-label="Close">×</button></div><form id="goalForm"><label for="category">Category</label><input id="category" name="category" maxlength="40" required placeholder="Fitness"><label for="goalName">Goal</label><input id="goalName" name="goalName" maxlength="70" required placeholder="Exercise"><label for="target">Weekly target</label><select id="target" name="target">' + [1,2,3,4,5,6,7].map(function (n) { return '<option value="' + n + '">' + n + ' ' + (n === 1 ? "day" : "days") + ' per week</option>'; }).join("") + '</select><p class="form-hint">You can mark any day of the week. A goal change made during the week starts next Sunday.</p><div id="formError"></div><div class="modal-actions"><button class="button ghost" type="button" id="cancelModal">Cancel</button><button class="button" type="submit">' + (isEdit ? "Save changes" : "Add goal") + '</button></div></form></section></div>';
+      const form = document.getElementById("goalForm");
+      form.elements.category.value = base.category || "";
+      form.elements.goalName.value = base.goalName || "";
+      form.elements.target.value = String(base.weeklyTarget || 4);
+      function close() { modalRoot.innerHTML = ""; }
+      document.getElementById("closeModal").addEventListener("click", close);
+      document.getElementById("cancelModal").addEventListener("click", close);
+      document.getElementById("modalBackdrop").addEventListener("click", function (event) { if (event.target.id === "modalBackdrop") close(); });
+      form.addEventListener("submit", async function (event) {
+        event.preventDefault();
+        const values = { category: form.elements.category.value.trim(), goalName: form.elements.goalName.value.trim(), weeklyTarget: Number(form.elements.target.value) };
+        if (!values.category || !values.goalName) return;
+        const other = goals.find(function (item) { return item.id !== (goal && goal.id) && String((item.pendingChanges || activeConfig(item, actualWeekKey()) || item).category).toLowerCase() === values.category.toLowerCase(); });
+        if (other) { document.getElementById("formError").innerHTML = '<div class="notice error">Each category can have one goal. That category is already in use.</div>'; return; }
+        const effectiveWeek = nextEffectiveWeek();
+        const submit = form.querySelector('[type="submit"]');
+        submit.disabled = true;
+        try {
+          if (!isEdit) {
+            const newRef = doc(userGoalsRef());
+            await setDoc(newRef, {
+              category: values.category, goalName: values.goalName, weeklyTarget: values.weeklyTarget,
+              activeFromWeek: effectiveWeek, settingsHistory: [{ ...values, effectiveWeek: effectiveWeek }],
+              pendingChanges: null, createdAt: serverTimestamp()
+            });
+            showToast(effectiveWeek === actualWeekKey() ? "Goal added for this week." : "Goal will start Sunday.");
+          } else {
+            const goalRef = doc(db, "users", currentUser.uid, "goals", goal.id);
+            const currentWeek = actualWeekKey();
+            const updated = { ...values, effectiveWeek: effectiveWeek };
+            if (effectiveWeek === currentWeek) {
+              const history = (goal.settingsHistory || []).filter(function (item) { return item.effectiveWeek !== currentWeek; });
+              history.push(updated);
+              await updateDoc(goalRef, { category: values.category, goalName: values.goalName, weeklyTarget: values.weeklyTarget, settingsHistory: history, pendingChanges: null });
+              showToast("Changes applied to this week.");
+            } else {
+              await updateDoc(goalRef, { pendingChanges: updated });
+              showToast("Changes saved for Sunday.");
+            }
+          }
+          close();
+          await refreshData();
+        } catch (error) {
+          document.getElementById("formError").innerHTML = '<div class="notice error">' + escapeHtml(error.message || "Could not save this goal.") + '</div>';
+          submit.disabled = false;
+        }
+      });
+      document.getElementById("category").focus();
+    }
+    async function deleteGoal(goalId) {
+      const goal = goals.find(function (item) { return item.id === goalId; });
+      if (!goal) return;
+      const name = (goal.pendingChanges || goal).category || "this goal";
+      if (!window.confirm("Delete " + name + " and remove all of its progress history? This cannot be undone.")) return;
+      try {
+        const weeksRef = collection(db, "users", currentUser.uid, "goals", goalId, "weeks");
+        const snapshot = await getDocs(weeksRef);
+        let batch = writeBatch(db), count = 0;
+        for (const item of snapshot.docs) {
+          batch.delete(item.ref); count += 1;
+          if (count % 450 === 0) { await batch.commit(); batch = writeBatch(db); }
+        }
+        if (count % 450 !== 0) await batch.commit();
+        await deleteDoc(doc(db, "users", currentUser.uid, "goals", goalId));
+        await refreshData();
+        showToast("Goal and its history deleted.");
+      } catch (error) { showToast(error.message || "Could not delete this goal."); }
+    }
+    bottomNav.querySelectorAll(".nav-button").forEach(function (button) {
+      button.addEventListener("click", function () { page = button.dataset.page; updateNav(); render(); window.scrollTo({ top: 0, behavior: "smooth" }); });
+    });
+    if (!configured) {
+      isConfiguredMessage();
+    } else {
+      try {
+        const firebaseApp = initializeApp(firebaseConfig);
+        auth = getAuth(firebaseApp);
+        db = getFirestore(firebaseApp);
+        setPersistence(auth, browserLocalPersistence).catch(function () {});
+        if (isSignInWithEmailLink(auth, window.location.href) && !localStorage.getItem("steady-signin-email")) {
+          renderAuth("Enter the same email address you used when requesting the sign-in link.", true);
+        }
+        onAuthStateChanged(auth, async function (user) {
+          currentUser = user;
+          if (user) {
+            try { await refreshData(); } catch (error) { appRoot.innerHTML = '<section class="auth-screen"><h1>Could not load your tracker.</h1><div class="notice error">' + escapeHtml(error.message) + '</div><p>Check the Firestore rules in the setup guide.</p></section>'; }
+          } else {
+            render();
+          }
+        });
+      } catch (error) {
+        appRoot.innerHTML = '<section class="auth-screen"><h1>Firebase needs a little setup.</h1><div class="notice error">' + escapeHtml(error.message) + '</div></section>';
+      }
+    }
+  </script>
+</body>
+</html>
