@@ -170,10 +170,12 @@
     // Firebase web-app config is public by design. Protect data with the rules in firestore.rules.
     // Replace these placeholder values after creating your Firebase web app.
     const firebaseConfig = {
-      apiKey: "PASTE_FIREBASE_API_KEY",
-      authDomain: "PASTE_PROJECT_ID.firebaseapp.com",
-      projectId: "PASTE_PROJECT_ID",
-      appId: "PASTE_FIREBASE_APP_ID"
+      apiKey: "AIzaSyCcP1RUwIdCKrS3PW-nG_nv3R8U6b3KxIE",
+      authDomain: "steady-4d887.firebaseapp.com",
+      projectId: "steady-4d887",
+      storageBucket: "steady-4d887.firebasestorage.app",
+      messagingSenderId: "62097032167",
+      appId: "1:62097032167:web:faa4605d828e7b6407f342"
     };
     const configured = !Object.values(firebaseConfig).some(function (value) { return String(value).startsWith("PASTE_"); });
     const appRoot = document.getElementById("app");
