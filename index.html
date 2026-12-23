@@ -126,6 +126,12 @@
     .modal h2 { font: 700 24px Georgia, serif; margin: 0; }
     .modal-actions { display: flex; gap: 9px; justify-content: flex-end; margin-top: 18px; }
     .form-hint { font-size: 12px; color: var(--muted); line-height: 1.45; margin: 8px 0 0; }
+    .timing-choice { border: 0; padding: 0; margin: 15px 0 0; }
+    .timing-choice legend { font-size: 13px; font-weight: 700; margin-bottom: 7px; }
+    .timing-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .timing-option { display: flex; align-items: center; gap: 7px; border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin: 0; background: var(--white); font-size: 12px; cursor: pointer; }
+    .timing-option input { width: 16px; min-height: 16px; margin: 0; accent-color: var(--terracotta); flex: 0 0 auto; }
+    .timing-option:has(input:checked) { border-color: var(--terracotta); background: #f4e6d8; }
     .toast { position: fixed; z-index: 50; bottom: calc(88px + env(safe-area-inset-bottom)); left: 50%; transform: translate(-50%, 15px); opacity: 0; pointer-events: none; background: #3b302a; color: white; padding: 11px 15px; border-radius: 99px; font-size: 13px; font-weight: 700; transition: .22s ease; max-width: calc(100% - 28px); text-align: center; }
     .toast.show { opacity: 1; transform: translate(-50%, 0); }
     .confetti { position: fixed; z-index: 45; pointer-events: none; inset: 20% 0 auto; display: flex; justify-content: center; gap: 12px; }
@@ -227,6 +233,18 @@
       return result;
     }
     function actualWeekKey() { return weekKey(weekStart(new Date())); }
+    function historyStartWeek(goal) {
+      const startKey = goal.activeFromWeek || actualWeekKey();
+      return goal.activeFromDate && goal.activeFromDate > startKey ? weekKey(addDays(fromKey(startKey), 7)) : startKey;
+    }
+    function weeklyTargetFor(goal, config, startKey) {
+      const target = Number(config.weeklyTarget || 0);
+      if (goal.activeFromWeek === startKey && goal.activeFromDate && goal.activeFromDate > startKey) {
+        const remainingDays = 7 - fromKey(goal.activeFromDate).getDay();
+        return Math.max(1, Math.ceil(target * remainingDays / 7));
+      }
+      return target;
+    }
     function recordKey(goalId, startKey) { return goalId + "::" + startKey; }
     function recordFor(goalId, startKey) { return weekRecords[recordKey(goalId, startKey)] || { completedDays: [] }; }
     function sortedGoals() {
@@ -293,14 +311,15 @@
         }
       }
     }
-    function statsForWeek(startKey) {
+    function statsForWeek(startKey, historyOnly) {
       let target = 0, earned = 0, count = 0;
       sortedGoals().forEach(function (goal) {
         const config = activeConfig(goal, startKey);
-        if (!config || goal.activeFromWeek > startKey) return;
+        if (!config || goal.activeFromWeek > startKey || (historyOnly && historyStartWeek(goal) > startKey)) return;
+        const weeklyTarget = weeklyTargetFor(goal, config, startKey);
         const completed = new Set(recordFor(goal.id, startKey).completedDays || []).size;
-        target += Number(config.weeklyTarget || 0);
-        earned += Math.min(completed, Number(config.weeklyTarget || 0));
+        target += weeklyTarget;
+        earned += Math.min(completed, weeklyTarget);
         count += 1;
       });
       return { target: target, earned: earned, count: count, percent: target ? Math.round(earned / target * 100) : 0 };
@@ -314,10 +333,11 @@
         while (cursor <= end) {
           const startKey = weekKey(cursor);
           const config = activeConfig(goal, startKey);
-          if (config) {
+          if (config && historyStartWeek(goal) <= startKey) {
+            const weeklyTarget = weeklyTargetFor(goal, config, startKey);
             const completed = new Set(recordFor(goal.id, startKey).completedDays || []).size;
-            target += Number(config.weeklyTarget || 0);
-            earned += Math.min(completed, Number(config.weeklyTarget || 0));
+            target += weeklyTarget;
+            earned += Math.min(completed, weeklyTarget);
           }
           cursor = addDays(cursor, 7);
         }
@@ -362,10 +382,11 @@
       return weekDates(startKey).map(function (date, index) {
         const key = dateKey(date);
         const done = completed.has(key);
+        const tooEarly = goal.activeFromWeek === startKey && goal.activeFromDate && key < goal.activeFromDate;
         const isFuture = key > todayKey();
         const isToday = key === todayKey();
         const letter = ["S", "M", "T", "W", "T", "F", "S"][index];
-        return '<button class="day ' + (done ? "done " : "") + (isToday ? "today" : "") + '" type="button" data-goal="' + escapeHtml(goal.id) + '" data-date="' + key + '" data-week="' + startKey + '" aria-label="' + formatDate(date, { weekday: "long", month: "long", day: "numeric" }) + (done ? ", completed" : ", not completed") + '" aria-pressed="' + done + '"' + (isFuture ? " disabled" : "") + '><span class="letter">' + letter + '</span><span class="date-num">' + date.getDate() + '</span></button>';
+        return '<button class="day ' + (done ? "done " : "") + (isToday ? "today" : "") + '" type="button" data-goal="' + escapeHtml(goal.id) + '" data-date="' + key + '" data-week="' + startKey + '" aria-label="' + formatDate(date, { weekday: "long", month: "long", day: "numeric" }) + (done ? ", completed" : ", not completed") + '" aria-pressed="' + done + '"' + (isFuture || tooEarly ? " disabled" : "") + '><span class="letter">' + letter + '</span><span class="date-num">' + date.getDate() + '</span></button>';
       }).join("");
     }
     function renderWeek() {
@@ -384,11 +405,12 @@
       } else {
         content += '<div class="goal-list">' + goalsForWeek.map(function (goal) {
           const config = activeConfig(goal, selectedWeek);
+          const weeklyTarget = weeklyTargetFor(goal, config, selectedWeek);
           const completed = new Set(recordFor(goal.id, selectedWeek).completedDays || []).size;
-          const reached = completed >= Number(config.weeklyTarget);
+          const reached = completed >= weeklyTarget;
           const pendingNote = goal.pendingChanges && goal.pendingChanges.effectiveWeek > actual && selectedWeek === actual
             ? '<div class="pending-note">Your saved change starts ' + escapeHtml(formatDate(fromKey(goal.pendingChanges.effectiveWeek), { weekday: "long", month: "short", day: "numeric" })) + '.</div>' : "";
-          return '<article class="goal-card"><div class="goal-category">' + escapeHtml(config.category) + '</div><div class="goal-name">' + escapeHtml(config.goalName) + '</div><div class="goal-target">Target: ' + escapeHtml(config.weeklyTarget) + ' ' + (Number(config.weeklyTarget) === 1 ? "day" : "days") + ' per week</div><div class="days">' + dayButtons(goal, config, selectedWeek) + '</div><div class="progress-caption ' + (reached ? "target-reached" : "") + '">' + (reached ? "✦ Weekly target reached" : completed + " of " + config.weeklyTarget + " target days completed") + '</div>' + pendingNote + '</article>';
+          return '<article class="goal-card"><div class="goal-category">' + escapeHtml(config.category) + '</div><div class="goal-name">' + escapeHtml(config.goalName) + '</div><div class="goal-target">Target: ' + escapeHtml(weeklyTarget) + ' ' + (weeklyTarget === 1 ? "day" : "days") + ' this week</div><div class="days">' + dayButtons(goal, config, selectedWeek) + '</div><div class="progress-caption ' + (reached ? "target-reached" : "") + '">' + (reached ? "✦ Weekly target reached" : completed + " of " + weeklyTarget + " target days completed") + '</div>' + pendingNote + '</article>';
         }).join("") + '</div>';
       }
       if (pending.length) {
@@ -424,18 +446,18 @@
     function allWeekKeys() {
       const end = fromKey(actualWeekKey());
       let earliest = actualWeekKey();
-      sortedGoals().forEach(function (goal) { if (goal.activeFromWeek && goal.activeFromWeek < earliest) earliest = goal.activeFromWeek; });
+      sortedGoals().forEach(function (goal) { const start = historyStartWeek(goal); if (start < earliest) earliest = start; });
       const start = fromKey(earliest), result = [];
       for (let date = start; date <= end; date = addDays(date, 7)) result.push(weekKey(date));
       return result;
     }
     function renderHistory() {
       const keys = allWeekKeys();
-      const rows = keys.map(function (key) { return { key: key, stats: statsForWeek(key) }; });
+      const rows = keys.map(function (key) { return { key: key, stats: statsForWeek(key, true) }; });
       const recent = rows.slice(-12);
       let content = '<h1 class="page-title">Your progress over time</h1><p class="intro">Every week is a fresh chance to keep going.</p>';
       if (!rows.length || !goals.length) {
-        content += '<section class="empty"><div class="empty-mark" aria-hidden="true">⌁</div><h2>Your history will grow here.</h2><p>Once you add goals and record a few days, you’ll see your weekly trend and exact counts.</p><button class="button" data-page="week">Go to this week</button></section>';
+        content += '<section class="empty"><div class="empty-mark" aria-hidden="true">⌁</div><h2>Your history will grow here.</h2><p>A new goal’s partial first week is left out. Its full-week history begins the next Sunday.</p><button class="button" data-page="week">Go to this week</button></section>';
       } else {
         const overall = cumulativeStats();
         content += '<section class="chart-card"><h2>Weekly trend</h2><p>Overall completion against your weekly targets · last ' + recent.length + ' weeks</p><div class="chart-wrap">' + buildChart(recent) + '</div></section>';
@@ -443,9 +465,9 @@
         content += rows.slice().reverse().map(function (row, index) {
           const goalsFor = sortedGoals().map(function (goal) {
             const config = activeConfig(goal, row.key);
-            if (!config || goal.activeFromWeek > row.key) return null;
+            if (!config || goal.activeFromWeek > row.key || historyStartWeek(goal) > row.key) return null;
             const completed = new Set(recordFor(goal.id, row.key).completedDays || []).size;
-            return { category: config.category, goalName: config.goalName, target: config.weeklyTarget, completed: completed };
+            return { category: config.category, goalName: config.goalName, target: weeklyTargetFor(goal, config, row.key), completed: completed };
           }).filter(Boolean);
           return '<article class="history-card"><button class="history-toggle" type="button" data-history="' + row.key + '" aria-expanded="false"><span class="history-date">' + escapeHtml(formatWeek(row.key)) + '</span><span class="history-score">' + row.stats.percent + '% · ' + row.stats.earned + '/' + row.stats.target + '</span><span class="history-track"><span class="history-fill" style="display:block;width:' + row.stats.percent + '%"></span></span></button><div class="history-detail" hidden>' +
             (goalsFor.length ? goalsFor.map(function (goal) { return '<div class="history-detail-row"><span><strong>' + escapeHtml(goal.category) + '</strong> · ' + escapeHtml(goal.goalName) + '</span><span>' + goal.completed + '/' + goal.target + '</span></div>'; }).join("") : '<div class="history-detail-row">No active goals this week.</div>') +
@@ -472,7 +494,7 @@
         const when = next ? '<div class="manage-sub">Change starts ' + escapeHtml(formatDate(fromKey(next.effectiveWeek), { weekday: "long", month: "short", day: "numeric" })) + '</div>' : '<div class="manage-sub">Target: ' + escapeHtml(config.weeklyTarget) + ' ' + (Number(config.weeklyTarget) === 1 ? "day" : "days") + ' per week</div>';
         return '<div class="manage-item"><div><div class="manage-category">' + escapeHtml(config.category) + '</div><div class="manage-sub">' + escapeHtml(config.goalName) + '</div>' + when + '</div><div class="manage-actions"><button class="button ghost small" type="button" data-edit="' + escapeHtml(goal.id) + '">Edit</button><button class="button ghost small" type="button" data-delete="' + escapeHtml(goal.id) + '" aria-label="Delete ' + escapeHtml(config.category) + '">Delete</button></div></div>';
       }).join("");
-      appRoot.innerHTML = '<h1 class="page-title">Settings</h1><p class="intro">Keep your tracker feeling like yours.</p><section class="settings-card"><h2>Your account</h2><p class="account-line">' + escapeHtml(currentUser.email || "Signed in") + '</p><button class="button ghost small" id="signOut">Sign out</button></section><section class="settings-card"><h2>Categories and goals</h2>' + (items || '<p class="account-line">No goals yet. Add a category and goal to get started.</p>') + '<button class="button secondary add-row" data-add-goal>＋ Add a category and goal</button></section><div class="notice info">Changes made Sunday start this week. Changes made Monday through Saturday start the next Sunday. Deleting a goal removes its history.</div>';
+      appRoot.innerHTML = '<h1 class="page-title">Settings</h1><p class="intro">Keep your tracker feeling like yours.</p><section class="settings-card"><h2>Your account</h2><p class="account-line">' + escapeHtml(currentUser.email || "Signed in") + '</p><button class="button ghost small" id="signOut">Sign out</button></section><section class="settings-card"><h2>Categories and goals</h2>' + (items || '<p class="account-line">No goals yet. Add a category and goal to get started.</p>') + '<button class="button secondary add-row" data-add-goal>＋ Add a category and goal</button></section><div class="notice info">Choose whether each new goal or edit starts immediately or on Sunday. A new goal’s partial first week is scaled to the days remaining and left out of history.</div>';
       document.getElementById("signOut").addEventListener("click", function () { signOut(auth); });
       appRoot.querySelectorAll("[data-add-goal]").forEach(function (button) { button.addEventListener("click", function () { openGoalModal(null); }); });
       appRoot.querySelectorAll("[data-edit]").forEach(function (button) { button.addEventListener("click", function () { openGoalModal(goals.find(function (goal) { return goal.id === button.dataset.edit; })); }); });
@@ -523,18 +545,28 @@
       render();
       if (!wasReached && reached && startKey === actualWeekKey()) { celebrate(); showToast("Weekly target reached. Nice work."); }
     }
-    function nextEffectiveWeek() {
-      const start = weekStart(new Date());
-      return new Date().getDay() === 0 ? weekKey(start) : weekKey(addDays(start, 7));
-    }
     function openGoalModal(goal) {
       const isEdit = Boolean(goal);
       const base = goal ? (goal.pendingChanges || activeConfig(goal, actualWeekKey()) || goal) : { category: "", goalName: "", weeklyTarget: 4 };
-      modalRoot.innerHTML = '<div class="modal-backdrop" id="modalBackdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal-head"><h2 id="modalTitle">' + (isEdit ? "Edit your goal" : "Add a category and goal") + '</h2><button class="icon-button" type="button" id="closeModal" aria-label="Close">×</button></div><form id="goalForm"><label for="category">Category</label><input id="category" name="category" maxlength="40" required placeholder="Fitness"><label for="goalName">Goal</label><input id="goalName" name="goalName" maxlength="70" required placeholder="Exercise"><label for="target">Weekly target</label><select id="target" name="target">' + [1,2,3,4,5,6,7].map(function (n) { return '<option value="' + n + '">' + n + ' ' + (n === 1 ? "day" : "days") + ' per week</option>'; }).join("") + '</select><p class="form-hint">You can mark any day of the week. A goal change made during the week starts next Sunday.</p><div id="formError"></div><div class="modal-actions"><button class="button ghost" type="button" id="cancelModal">Cancel</button><button class="button" type="submit">' + (isEdit ? "Save changes" : "Add goal") + '</button></div></form></section></div>';
+      modalRoot.innerHTML = '<div class="modal-backdrop" id="modalBackdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal-head"><h2 id="modalTitle">' + (isEdit ? "Edit your goal" : "Add a category and goal") + '</h2><button class="icon-button" type="button" id="closeModal" aria-label="Close">×</button></div><form id="goalForm"><label for="category">Category</label><input id="category" name="category" maxlength="40" required placeholder="Fitness"><label for="goalName">Goal</label><input id="goalName" name="goalName" maxlength="70" required placeholder="Exercise"><label for="target">Weekly target</label><select id="target" name="target">' + [1,2,3,4,5,6,7].map(function (n) { return '<option value="' + n + '">' + n + ' ' + (n === 1 ? "day" : "days") + ' per week</option>'; }).join("") + '</select><fieldset class="timing-choice"><legend>When should it start?</legend><div class="timing-options"><label class="timing-option"><input type="radio" name="startTiming" value="immediate" checked><span>Immediately</span></label><label class="timing-option"><input type="radio" name="startTiming" value="sunday"><span id="sundayTimingLabel">Start Sunday</span></label></div></fieldset><p class="form-hint" id="timingHint"></p><div id="formError"></div><div class="modal-actions"><button class="button ghost" type="button" id="cancelModal">Cancel</button><button class="button" type="submit">' + (isEdit ? "Save changes" : "Add goal") + '</button></div></form></section></div>';
       const form = document.getElementById("goalForm");
       form.elements.category.value = base.category || "";
       form.elements.goalName.value = base.goalName || "";
       form.elements.target.value = String(base.weeklyTarget || 4);
+      const today = new Date();
+      const sundayDate = today.getDay() === 0 ? todayKey() : weekKey(addDays(weekStart(today), 7));
+      const timingHint = document.getElementById("timingHint");
+      document.getElementById("sundayTimingLabel").textContent = "Sunday, " + formatDate(fromKey(sundayDate));
+      form.elements.startTiming.value = goal && goal.pendingChanges ? "sunday" : "immediate";
+      function updateTimingHint() {
+        if (form.elements.startTiming.value === "immediate") {
+          timingHint.textContent = isEdit ? "Changes apply to this week immediately." : "Starts today. A partial first week is scaled to the days remaining and left out of history.";
+        } else {
+          timingHint.textContent = "Starts Sunday, " + formatDate(fromKey(sundayDate)) + ".";
+        }
+      }
+      form.querySelectorAll('input[name="startTiming"]').forEach(function (input) { input.addEventListener("change", updateTimingHint); });
+      updateTimingHint();
       function close() { modalRoot.innerHTML = ""; }
       document.getElementById("closeModal").addEventListener("click", close);
       document.getElementById("cancelModal").addEventListener("click", close);
@@ -545,7 +577,8 @@
         if (!values.category || !values.goalName) return;
         const other = goals.find(function (item) { return item.id !== (goal && goal.id) && String((item.pendingChanges || activeConfig(item, actualWeekKey()) || item).category).toLowerCase() === values.category.toLowerCase(); });
         if (other) { document.getElementById("formError").innerHTML = '<div class="notice error">Each category can have one goal. That category is already in use.</div>'; return; }
-        const effectiveWeek = nextEffectiveWeek();
+        const effectiveDate = form.elements.startTiming.value === "immediate" ? todayKey() : sundayDate;
+        const effectiveWeek = weekKey(weekStart(fromKey(effectiveDate)));
         const submit = form.querySelector('[type="submit"]');
         submit.disabled = true;
         try {
@@ -553,10 +586,10 @@
             const newRef = doc(userGoalsRef());
             await setDoc(newRef, {
               category: values.category, goalName: values.goalName, weeklyTarget: values.weeklyTarget,
-              activeFromWeek: effectiveWeek, settingsHistory: [{ ...values, effectiveWeek: effectiveWeek }],
+              activeFromWeek: effectiveWeek, activeFromDate: effectiveDate, settingsHistory: [{ ...values, effectiveWeek: effectiveWeek }],
               pendingChanges: null, createdAt: serverTimestamp()
             });
-            showToast(effectiveWeek === actualWeekKey() ? "Goal added for this week." : "Goal will start Sunday.");
+            showToast(form.elements.startTiming.value === "immediate" ? "Goal starts today." : "Goal will start Sunday.");
           } else {
             const goalRef = doc(db, "users", currentUser.uid, "goals", goal.id);
             const currentWeek = actualWeekKey();
