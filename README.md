@@ -7,7 +7,8 @@ A phone-first weekly goal tracker for personal use. The site is a static GitHub 
 - One goal per editable category, with a weekly target from 1 to 7 days.
 - Sunday-to-Saturday check-ins. Past days can be corrected; future days are disabled.
 - Weekly progress and an overall completion percentage.
-- A line chart and expandable week-by-week history.
+- Individual weekly progress charts for each goal, an overall chart, and expandable week-by-week history.
+- Up and down buttons on the homepage to reorder goals; order is saved to your account.
 - Each goal can start immediately or on Sunday. A goal started midweek gets a scaled target for the days remaining; its partial first week is left out of history.
 - Deleting a goal immediately deletes its check-ins and history.
 - A short celebration when a weekly target is reached.
