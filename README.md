@@ -8,7 +8,7 @@ A phone-first weekly goal tracker for personal use. The site is a static GitHub 
 - Sunday-to-Saturday check-ins. Past days can be corrected; future days are disabled.
 - Weekly progress and an overall completion percentage.
 - A line chart and expandable week-by-week history.
-- Goal/category/target changes made on Sunday apply to the new week. Changes made Monday through Saturday begin the following Sunday.
+- Each goal can start immediately or on Sunday. A goal started midweek gets a scaled target for the days remaining; its partial first week is left out of history.
 - Deleting a goal immediately deletes its check-ins and history.
 - A short celebration when a weekly target is reached.
 - Email-link sign-in. The browser remembers the session on that device.
@@ -36,7 +36,7 @@ Firebase's Spark plan currently limits email-link sign-in messages to 5 per day.
 
 ## Data layout
 
-Each account's data is under `users/{uid}/goals/{goalId}`. Each goal stores its configuration history and optional pending Sunday changes. Weekly completion dates are stored under `users/{uid}/goals/{goalId}/weeks/{weekStart}`. Removing a goal removes its weekly records as well.
+Each account's data is under `users/{uid}/goals/{goalId}`. Each goal stores its start date, configuration history, and optional pending Sunday changes. Weekly completion dates are stored under `users/{uid}/goals/{goalId}/weeks/{weekStart}`. Removing a goal removes its weekly records as well.
 
 ## Security note
 
