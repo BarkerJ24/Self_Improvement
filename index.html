@@ -133,7 +133,7 @@
     .confetti i:nth-child(2n) { background: var(--amber); animation-delay: .05s; }
     .confetti i:nth-child(3n) { background: var(--sage); animation-delay: .1s; }
     @keyframes pop { from { transform: translateY(0) rotate(0); opacity: 1; } to { transform: translateY(110px) rotate(140deg); opacity: 0; } }
-    .loading { text-align: center; color: var(--muted); padding: 50px 10px; }
+    [hidden] { display: none !important; } .loading { text-align: center; color: var(--muted); padding: 50px 10px; }
     @media (min-width: 600px) {
       .shell { padding-left: 24px; padding-right: 24px; }
       .modal-backdrop { align-items: center; }
@@ -479,7 +479,7 @@
       appRoot.querySelectorAll("[data-delete]").forEach(function (button) { button.addEventListener("click", function () { deleteGoal(button.dataset.delete); }); });
     }
     function render() {
-      if (!currentUser) { renderAuth("", isConfigured && isSignInWithEmailLink(auth, window.location.href)); return; }
+      if (!currentUser) { renderAuth("", configured && isSignInWithEmailLink(auth, window.location.href)); return; }
       bottomNav.hidden = false;
       updateNav();
       if (page === "history") renderHistory();
