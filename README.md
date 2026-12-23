@@ -1,4 +1,4 @@
-# Steady
+# MAN PWR
 
 A phone-first weekly goal tracker for personal use. The site is a static GitHub Pages app; Firebase Authentication handles email-link sign-in and Cloud Firestore stores goal settings and weekly check-ins.
 
